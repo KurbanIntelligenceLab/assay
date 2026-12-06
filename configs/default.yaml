@@ -1,0 +1,243 @@
+# ASSAY experiment configuration.
+# Every number a run depends on lives here so that a run is reproducible from
+# this file plus the logged manifest. Nothing here is a result.
+
+run_id: default
+
+provenance:
+  scope: documented_production_run
+  e1_manifest: ../results/e1_manifest.json
+  e1_manifest_sha256: 7ae18889554972c6684021e2948990296be62696b9faa6f04042d1d3114a119d
+                               # of the original; the shipped results/e1_manifest.json
+                               # differs only by the anonymized path prefix and node name
+  e1_written_at: "2026-09-21T20:20:25Z"
+  exact_e1_config_available: false
+  exact_e1_config_sha256: 696ad791a92f93b586875179b747135d525566cf7f1e8502995573290fc3ddd3
+  note: >-
+    This file documents values directly evidenced by the run manifest, exact
+    hash-matched producer code, run plans, and logs. It is not claimed to be
+    the byte-exact historical E1 config; unavailable values remain null.
+
+benchmark:
+  name: ScienceAgentBench
+  release: null                # No separately named release is recorded.
+  repo_commit: c26e151ed601ba109dc4d35e057ff8e73fec469d
+  split: verified
+  dataset_revision: 9c6e96c9e74572e979b0930ee735041cef528cb7
+  task_count: 102
+  benchmark_tree_sha256: c4eef4019bb62273c73d3637d65b95e523a0f1b4fdb8d99804e32b59d58ab8fc
+  license_terms: null          # Not recorded in the production manifest.
+  # Tasks are clustered inside 30 source repositories (the released annotations
+  # identify each task's repository, not its paper). The bootstrap resamples
+  # REPOSITORIES, so this mapping is mandatory, not optional.
+  cluster_map: data/task_to_repository.json
+  writable_datasets: null      # Historical E1 config unavailable; do not infer.
+  current_config_candidate_writable_datasets: [FACTORS, ocean_glacier]
+  current_config_candidate_is_production_verified: false
+
+agents:
+  # The paper's 2x2 design: two backbones, each with a direct and a
+  # self-debugging scaffold (four agents, 408 agent-task pairs).
+  - id: a1
+    model_family: open_weight
+    backbone: deepseek/deepseek-v4-pro-0813
+    provider_pin: alibaba
+    scaffold: direct
+    temperature: 0.7           # MUST be > 0. At 0 the N attempts are one
+                               # attempt repeated and every variance estimate
+                               # in the paper collapses.
+  - id: a2
+    model_family: open_weight
+    backbone: deepseek/deepseek-v4-pro-0813
+    provider_pin: alibaba
+    scaffold: self_debug
+    temperature: 0.7
+  - id: a3
+    model_family: proprietary
+    backbone: anthropic/claude-sonnet-5
+    provider_pin: claude-on-aws
+    scaffold: direct
+    temperature: 0.7
+  - id: a4
+    model_family: proprietary
+    backbone: anthropic/claude-sonnet-5
+    provider_pin: claude-on-aws
+    scaffold: self_debug
+    temperature: 0.7
+
+logging:
+  attempts_per_pair: 10        # N. Run UNCONDITIONALLY; do not stop at the
+                               # first accept, or later replays are impossible.
+  seed_base: 20260917          # attempt seed = seed_base + hash(agent,task,j);
+                               # provider sampling is not seed-reproducible, so
+                               # the logged attempts are the unit of reproduction
+  out: results/attempts.jsonl
+  max_self_debug_rounds: null  # Exact E1 config unavailable. Logs observe 0..10.
+  observed_max_repair_rounds: 10
+  max_attempt_seconds: null    # 2400 in the pre-run plan and current config; not
+                               # recorded in the run manifest. Each program run gets
+                               # the attempt's remaining time under this cap.
+  use_domain_knowledge: null   # Current config says false; not in run manifest.
+  self_debug_stopping_rule:
+    stop_when_program_runs_and_required_output_exists: true
+    stop_when_repair_is_identical: true
+    stop_when_attempt_time_cap_is_reached: true
+    keep_last_program_on_cap: true
+    evidence_code_sha256: 5fab9cc362de9e32fe7ec1d557ca4ee49df20d050fe4df29288fbff477416976
+
+verifiers:
+  enabled:
+    - v1_executes
+    - v2_schema
+    - v3_agreement_allpeers    # logged, not analyzed: it uses later attempts
+    - v3_agreement_causal      # logged, not analyzed: index-dependent accept rate
+    - v4_judge_same_family
+    - v5_judge_cross_family
+    - v6_schema_or_cross
+  # Identical prompt file for v4 and v5, or E6 compares prompt wording and not
+  # model family, and its result means nothing.
+  judge_prompt_file: configs/judge_prompt.txt
+  judge_prompt_sha256: 00d961bea8f87ffde747fbe33a410deac43ed5cbf327da6c3cbce9fa31aac3ed
+  bundled_prompt_sha256: 00d961bea8f87ffde747fbe33a410deac43ed5cbf327da6c3cbce9fa31aac3ed
+  bundled_prompt_matches_production: true
+  production_prompt_status: >-
+    The bundled prompt is the exact production file (same sha256 as the E1,
+    E10 and E11 manifests). Its comment header predates the re-judging: under
+    condition FI the Claude judge additionally received the images.
+  # Same family = the solver's own backbone as judge; cross family = the other
+  # backbone. DeepSeek-V4-Pro reads text only; Claude also sees images (E11).
+  judge_models:
+    open_weight: deepseek/deepseek-v4-pro-0813
+    proprietary: anthropic/claude-sonnet-5
+  role_rule:
+    same_family: model matching the solver model_family
+    cross_family: the other model_family
+  judge_score_scale: [0, 100]
+  judge_accept_threshold: 50
+  judge_temperature: 0.0
+  judge_reasoning: {enabled: false}
+  e1_reply_max_tokens: [16, 96]
+  e11_reply_max_tokens: [16, 96, 400]
+  undefined_reply_policy: null_not_reject
+  agreement_tolerance: 1.0e-6
+
+routing:
+  base_url: https://openrouter.ai/api/v1
+  api_key_file: null           # Secret path deliberately not included.
+  allow_fallbacks: false
+  pin:
+    deepseek/deepseek-v4-pro-0813:
+      order: [alibaba]
+      provider_name: Alibaba
+      quantization: unknown
+    anthropic/claude-sonnet-5:
+      order: [claude-on-aws]
+      provider_name: Claude Platform on AWS
+      quantization: unknown
+    openai/gpt-4o-2024-05-13:
+      order: [openai]
+      provider_name: OpenAI
+      quantization: unknown
+    google/gemini-3.8-flash:
+      order: [google-ai-studio]
+      provider_name: Google AI Studio
+      quantization: unknown
+  solver_reasoning: {enabled: false}
+  solver_max_tokens: null      # Exact E1 config unavailable; code default is 8000.
+  solver_top_p: null           # Not recorded by the manifest or attempt log.
+  solver_frequency_penalty: null
+  solver_presence_penalty: null
+
+evaluator:
+  figure_grader: openai/gpt-4o-2024-05-13
+  provider_pin: openai
+  samples: 3
+  temperature: 0.2
+  max_tokens: 1000
+  top_p: 0.95
+  frequency_penalty: 0
+  presence_penalty: 0
+  reasoning: {enabled: false}
+  secondary_figure_graders: [google/gemini-3.8-flash]
+  secondary_grader_sample: 300
+  secondary_grader_seed: 20260919
+  evidence_code_sha256: 81c2699a982881b83121bfef9d568b6d4c0a468511dc471739de35e48ae72e42
+
+execution:
+  backend: null               # CLI invocation was not retained; default was apptainer.
+  per_program_timeout_seconds: 900   # sandbox default only; the solver adapter
+                                     # passes the attempt's remaining time instead
+  evaluation_timeout_seconds: 1800
+  memory_limit: null           # CLI default 8g, but invocation was not retained.
+  cpu_limit: null              # CLI default 2, but invocation was not retained.
+  container_image: <project_root>/images/py310full.sif   # path anonymized
+  container_sha256: null       # Run manifest explicitly records "skipped".
+  benchmark_root: <project_root>/benchmark                # path anonymized
+  solver_gold_access: false
+  evaluator_runs_in_separate_container_invocation: true
+  exact_e1_runner_sha256: 686506e4ff0e011ba7ffab53d485e6e6273a07213cb81f4d71a170ec68941cf9
+
+rejudging_e11:
+  plan: ../E11_PLAN.md
+  log: ../results/e11_rejudge.jsonl
+  judges:
+    deepseek/deepseek-v4-pro-0813: DeepSeek
+    anthropic/claude-sonnet-5: Anthropic
+  condition_F: identical text input; images named but not shown
+  condition_FI: Sonnet receives saved images; DeepSeek remains text-only
+  image_judge: anthropic/claude-sonnet-5
+  image_delivery:
+    encoding: base64 data URL
+    normalized_format: PNG
+    color_mode: RGB
+    max_images_per_attempt: 5
+    max_long_side_pixels: 1568
+  program_character_cap: 12000
+  text_file_full_character_cap: 8000
+  all_files_character_cap: 16000
+  retest_attempts: 300
+  retest_seed: 11
+  exact_run2_code_sha256: 364553f771bec1b4f67ed872c6215408e5f4bff7d018362181cd1b1f47519fbb
+
+analysis:
+  persistence_limit: 10        # K. Must be <= attempts_per_pair.
+  strata: 5                    # S
+  stratifier: leave_one_agent_out   # planned. alternatives, for the
+                                    # robustness row only:
+                                    # same_attempt | oracle_p
+  bootstrap:
+    resamples: 10000
+    unit: repository           # NOT task: tasks are clustered
+    seed: 7
+  null_calibration:
+    simulations: 300           # parametric-null simulations of the PLANNED
+    seed: 11                   # test (pipeline stage e4, kept for disclosure).
+                               # The revised test's 300 within-pair
+                               # permutations are set in assay_e4_audit.py
+                               # (--log); Appendix A.5 uses 60 x 150 draws.
+  cap_sweep: [3, 5, 10]
+  budget_ladder: [0.25, 0.5, 0.75, 1.0, 1.5, 2.0]  # planned; not read by the analysis
+                               # code, which replays 1, 2, 3 and 5 attempts per
+                               # task (primary 3; assay_pipeline.py stage_e3)
+  policy_replay_orderings: 20  # planned; not read by the analysis code. Each
+                               # allocation number is one replay in logged order;
+                               # 200-order averages are in Appendix A.8
+  cross_fit_by: repository     # rates for Index() estimated on held-out
+                               # repositories
+
+outputs:
+  results_dir: results
+  latex_dir: results/latex     # not used: the paper's numbers are typed in the
+                               # source and audited against regenerated outputs
+                               # by code/assay_c1_trace.py (needs the logs)
+
+production_environment:
+  host: null                   # anonymized (a compute-cluster node)
+  platform: Linux-6.4.0-150600.23.115-default-x86_64-with-glibc2.38
+  python: 3.11.5
+  machine_model: null          # Not recorded.
+  cpu_model: null              # Not recorded.
+  package_versions: null       # Not recorded in E1 manifest or logs.
+  note: >-
+    version2_working/VERIFICATION_ENVIRONMENT.txt describes the later local
+    release-check environment, not the historical experiment environment.

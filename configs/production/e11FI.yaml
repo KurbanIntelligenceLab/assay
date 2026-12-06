@@ -1,0 +1,190 @@
+run_id: default
+portfolio:
+  name: sciencebench_verified
+  repo_commit: c26e151ed601ba109dc4d35e057ff8e73fec469d
+  split: verified
+  dataset_revision: 9c6e96c9e74572e979b0930ee735041cef528cb7
+  publication_map: data/task_to_repository.json
+  writable_datasets:
+  - FACTORS
+  - ocean_glacier
+agents:
+- id: a1
+  model_family: open_weight
+  backbone: deepseek/deepseek-v4-pro-0813
+  scaffold: direct
+  temperature: 0.7
+- id: a2
+  model_family: open_weight
+  backbone: deepseek/deepseek-v4-pro-0813
+  scaffold: self_debug
+  temperature: 0.7
+- id: a3
+  model_family: proprietary
+  backbone: anthropic/claude-sonnet-5
+  scaffold: direct
+  temperature: 0.7
+- id: a4
+  model_family: proprietary
+  backbone: anthropic/claude-sonnet-5
+  scaffold: self_debug
+  temperature: 0.7
+logging:
+  attempts_per_pair: 10
+  seed_base: 20260917
+  max_self_debug_rounds: 10
+  max_attempt_seconds: 2400
+  use_domain_knowledge: false
+  out: results_e11FI/attempts.jsonl
+verifiers:
+  enabled:
+  - v1_executes
+  - v2_schema
+  - v4_judge_same_family
+  - v5_judge_cross_family
+  - v6_schema_or_cross
+  judge_prompt_file: configs/judge_prompt.txt
+  judge_prompt_sha256: 00d961bea8f87ffde747fbe33a410deac43ed5cbf327da6c3cbce9fa31aac3ed
+  judge_accept_threshold: 50
+  judge_sees_images: false
+  judge_models:
+    open_weight: deepseek/deepseek-v4-pro-0813
+    proprietary: anthropic/claude-sonnet-5
+  agreement_tolerance: 1.0e-06
+analysis:
+  persistence_limit: 10
+  strata: 5
+  stratifier: leave_one_agent_out
+  bootstrap:
+    resamples: 10000
+    unit: publication
+    seed: 7
+  pair_set: intersection
+  e4_estimator: perpair
+  e4_null: permutation
+  # e4_split: same -- measure and predict withdrawal on the SAME pairs of a
+  # stratum. The pre-registered split-half design (halves) guarded a plug-in
+  # predictor against sharing noise with the measurement; the per-pair
+  # predictor depends only on counts, which the permutation null preserves,
+  # so the halves are unnecessary and only add half-to-half noise (23 Sep
+  # 2026, author's decision; halves still reported under other_split).
+  e4_split: same
+  null_calibration:
+    simulations: 300
+    seed: 11
+  e11:
+    judges:
+      deepseek/deepseek-v4-pro-0813: DeepSeek
+      anthropic/claude-sonnet-5: Anthropic
+    image_judge: anthropic/claude-sonnet-5
+    retest_n: 300
+    retest_seed: 11
+    spend_cap_usd: 70
+    key_floor_usd: 10
+    out: results/e11_rejudge.jsonl
+    artifacts: results/artifacts_e10
+    price_in_per_mtok:
+      deepseek/deepseek-v4-pro-0813: 0.581
+      anthropic/claude-sonnet-5: 2.0
+  e10:
+    judges:
+      deepseek/deepseek-v4-pro-0813: DeepSeek
+      deepseek/deepseek-v4-flash-0731: DeepSeek
+      anthropic/claude-sonnet-5: Anthropic
+      anthropic/claude-haiku-4.5: Anthropic
+    new_judges:
+    - deepseek/deepseek-v4-flash-0731
+    - anthropic/claude-haiku-4.5
+    retest_n: 400
+    retest_seed: 10
+    pilot_n: 20
+    spend_cap_usd: 45
+    key_floor_usd: 45
+    out: results/e10_rejudge.jsonl
+    artifacts: results/artifacts_e10
+  e9:
+    seed: 9
+    accepted_wrong_per_judge: 10
+    judges:
+    - v4_judge_same_family
+    - v5_judge_cross_family
+    abandoned_tasks: 20
+    abandon_check: v4_judge_same_family
+  mde_prelaunch: 0.038
+  mde_prelaunch_note: 5 analysed checks, v6 derived, within-task accept correlation
+  verifier_dependence:
+    derived:
+      v6_schema_or_cross:
+      - v2_schema
+      - v5_judge_cross_family
+  cap_sweep:
+  - 3
+  - 5
+  - 10
+  budget_ladder:
+  - 0.25
+  - 0.5
+  - 0.75
+  - 1.0
+  - 1.5
+  - 2.0
+  policy_replay_orderings: 20
+  cross_fit_by: publication
+  leave_one_agent_out_robustness: true
+outputs:
+  results_dir: results_e11FI
+  latex_dir: results/latex
+evaluator:
+  figure_grader: openai/gpt-4o-2024-05-13
+  figure_grader_samples: 3
+  figure_grader_temperature: 0.2
+  secondary_figure_graders:
+  - google/gemini-3.8-flash
+  secondary_grader_sample: 300
+  secondary_grader_seed: 20260919
+  secondary_grader_policy: report_only
+  secondary_grader_sensitivity_threshold: 0.9
+routing:
+  base_url: https://openrouter.ai/api/v1
+  api_key_file: <path/to/api_key_file>
+  pin:
+    deepseek/deepseek-v4-pro-0813:
+      order:
+      - alibaba
+      allow_fallbacks: false
+    anthropic/claude-sonnet-5:
+      order:
+      - claude-on-aws
+      allow_fallbacks: false
+    anthropic/claude-opus-5:
+      order:
+      - claude-on-aws
+      allow_fallbacks: false
+    anthropic/claude-haiku-4.5:
+      order:
+      - anthropic
+      allow_fallbacks: false
+    deepseek/deepseek-v4-flash-0731:
+      order:
+      - alibaba
+      allow_fallbacks: false
+    moonshotai/kimi-k3:
+      order:
+      - deepinfra/bf16
+      allow_fallbacks: false
+    openai/gpt-4o-2024-05-13:
+      order:
+      - openai
+      allow_fallbacks: false
+    google/gemini-3.8-flash:
+      order:
+      - google-ai-studio
+      allow_fallbacks: false
+  judge_reasoning:
+    enabled: false
+  grader_reasoning:
+    enabled: false
+  solver_reasoning:
+    enabled: false
+  solver_max_tokens: 8000
+  log_provider_and_quantization: true

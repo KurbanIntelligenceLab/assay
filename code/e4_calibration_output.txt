@@ -1,0 +1,12 @@
+SYNTHETIC calibration: planted logs, identity true unless drift > 0
+60 datasets per row, 150 null draws each, K=10
+
+heterogeneity | planned reject | revised reject
+          0.0 |           0.48 |           0.02   (counts 29/60, 1/60)
+          0.5 |           0.47 |           0.05   (counts 28/60, 3/60)
+          1.0 |           0.70 |           0.07   (counts 42/60, 4/60)
+          1.5 |           0.95 |           0.07   (counts 57/60, 4/60)
+
+revised test, power against false-accept drift across attempts:
+  drift 0.5: reject 0.98   (count 59/60)
+  drift 1.0: reject 1.00   (count 60/60)

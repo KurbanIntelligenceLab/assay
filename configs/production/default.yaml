@@ -1,0 +1,347 @@
+# ASSAY experiment configuration.
+# Every number a run depends on lives here so that a run is reproducible from
+# this file plus the logged manifest. Nothing here is a result.
+
+run_id: default
+
+portfolio:
+  # Primary portfolio. Record the exact commit you cloned; the analysis refuses
+  # to proceed without it, because task identity is not stable across versions.
+  name: sciencebench_verified
+  repo_commit: c26e151ed601ba109dc4d35e057ff8e73fec469d
+  split: verified
+  dataset_revision: 9c6e96c9e74572e979b0930ee735041cef528cb7   # pinned 21 Sep 2026; resolve again only deliberately
+                               # Without this, "the verified split" means whatever the
+                               # hub serves that day and a re-run is a different study.
+  # Tasks are clustered inside source publications. The bootstrap resamples
+  # PUBLICATIONS, so this mapping is mandatory, not optional.
+  publication_map: data/task_to_repository.json
+
+  # Dataset folders whose own loaders WRITE inside them: oggm untars a glacier
+  # archive into its data directory, and the FACTORS loader calls .move() on
+  # one. Against the read-only mount these die for every agent alike, and the
+  # analysis reads the resulting column of zeros as a very hard task rather than
+  # as our container. Each attempt gets a fresh copy of just this folder, which
+  # keeps attempts independent -- the property the read-only mount exists for --
+  # instead of making the shared tree writable.
+  #
+  # This list is MEASURED, not guessed: it is what the benchmark's own reference
+  # solutions needed (assay_goldcheck.py). Adding a folder here costs a copy per
+  # attempt, so keep it to what the check actually shows.
+  writable_datasets:
+    - FACTORS         # task 9
+    - ocean_glacier   # tasks 64, 65, 74
+
+agents:
+  # Balanced 2x2 design: backbone family x scaffold. This separates backbone
+  # and scaffold effects instead of confounding the missing fourth cell.
+  - id: a1
+    model_family: open_weight
+    backbone: deepseek/deepseek-v4-pro-0813   # open weights (MIT), pinned to Alibaba
+    scaffold: direct
+    temperature: 0.7           # MUST be > 0. At 0 the N attempts are one
+                               # attempt repeated and every variance estimate
+                               # in the paper collapses.
+  - id: a2
+    model_family: open_weight
+    backbone: deepseek/deepseek-v4-pro-0813
+    scaffold: self_debug
+    temperature: 0.7
+  - id: a3
+    model_family: proprietary
+    backbone: anthropic/claude-sonnet-5
+    scaffold: direct
+    temperature: 0.7
+  - id: a4
+    model_family: proprietary
+    backbone: anthropic/claude-sonnet-5
+    scaffold: self_debug
+    temperature: 0.7
+
+logging:
+  attempts_per_pair: 10        # N. Run UNCONDITIONALLY; do not stop at the
+                               # first accept, or later replays are impossible.
+  seed_base: 20260917          # attempt seed = seed_base + hash(agent,task,j)
+  max_self_debug_rounds: 10    # the benchmark's own limit
+  max_attempt_seconds: 2400    # ten rounds x a 900 s execution is a 2.5 h attempt; the
+                               # pilot produced attempts of 80 minutes. On reaching the cap
+                               # the scaffold stops repairing and the last program stands,
+                               # which is a real outcome; rounds used are logged.
+  use_domain_knowledge: false  # the benchmark reports both with and without; without is
+                               # the harder, cleaner setting and is what we log.
+  out: results/attempts.jsonl
+
+verifiers:
+  # v3 IS LOGGED BUT NOT ANALYSED HERE. Two forms are recorded:
+  #   v3_agreement_allpeers  compares against all ten attempts, including ones that
+  #                          have not happened yet at that point in a stop-and-ship
+  #                          replay -- attempt 1 gets accepted because attempt 10
+  #                          matched it, so the stopping time is not realisable;
+  #   v3_agreement_causal    compares only against earlier attempts, which is
+  #                          deployable but whose acceptance rate rises with the
+  #                          attempt index by construction, violating the stationary
+  #                          per-attempt model E4 assumes.
+  # Neither belongs in the primary analysis. Both stay in the log for a clearly
+  # scoped secondary analysis, and the power calculation uses the five below.
+  enabled:
+    - v1_executes
+    - v2_schema
+    - v4_judge_same_family
+    - v5_judge_cross_family
+    - v6_schema_or_cross
+  # Identical prompt file for v4 and v5, or E6 compares prompt wording and not
+  # model family, and its result means nothing.
+  judge_prompt_file: configs/judge_prompt.txt
+  judge_prompt_sha256: 00d961bea8f87ffde747fbe33a410deac43ed5cbf327da6c3cbce9fa31aac3ed
+  judge_accept_threshold: 50        # score >= this is an accept; fixed before data
+  judge_sees_images: false          # both judges are text-only, see the prompt file
+  # v4 selects the entry matching the solver's model_family; v5 selects the
+  # other entry. Judge calls are separate from solver calls even when they use
+  # the same backbone.
+  # Chosen 21 Sep 2026 from a 20-task pilot. Haiku 4.5 sat inside the band too and is
+  # cheaper, but its two scaffolds came out at 30% and 26% -- indistinguishable -- which
+  # would leave the scaffold contrast visible only on the open-weight side and undo the
+  # point of the 2x2. Sonnet 5 gives 40% and 58%. Cost of the choice: about $40.
+  judge_models:
+    open_weight: deepseek/deepseek-v4-pro-0813
+    proprietary: anthropic/claude-sonnet-5
+  agreement_tolerance: 1.0e-6
+
+analysis:
+  persistence_limit: 10        # K. Must be <= attempts_per_pair.
+  strata: 5                    # S
+  stratifier: leave_one_agent_out   # pre-registered. alternatives, for the
+                                    # robustness row only:
+                                    # same_attempt | oracle_p
+  bootstrap:
+    resamples: 10000
+    unit: publication          # NOT task: tasks are clustered
+    seed: 7
+  # WHICH PAIRS E4 CROSSES ITS VERIFIERS ON.
+  #   strict       -- refuse if the enabled verifiers are not all defined on the
+  #                   same pairs. The safe default: a mismatched pair set is how
+  #                   the original E4 defect got in.
+  #   intersection -- analyse the pairs on which EVERY enabled verifier is
+  #                   defined, and record what was dropped.
+  # A judge reply that carries no score even after a roomier retry leaves its bit
+  # undefined rather than defaulting it, because a default is a silent shift in
+  # alpha. That costs a handful of pairs; dropping them from all five checks
+  # keeps the comparison on identical pairs, which is what crossing requires.
+  pair_set: intersection
+
+  # E4 ESTIMATOR AND NULL. Changed 22 Sep 2026, AFTER data collection, because
+  # the pre-registered pair was shown on planted logs to refute a TRUE identity
+  # every time once eta and alpha vary across tasks as much as they do here
+  # (per-task alpha sd ~0.28). The pre-registered result is still computed and
+  # reported beside this one under e4.as_preregistered.
+  #   e4_estimator: perpair  -- each pair's expected attempts estimated from its
+  #                             own counts, exactly unbiased; nothing non-linear
+  #                             is applied to an average
+  #                 pooled   -- the pre-registered plug-in
+  #   e4_null:      permutation -- shuffle attempt order within each pair; the
+  #                                exact null the identity implies
+  #                 conditional -- the pre-registered parametric null
+  e4_estimator: perpair
+  e4_null: permutation
+  # e4_split: same -- measure and predict withdrawal on the SAME pairs of a
+  # stratum. The pre-registered split-half design (halves) guarded a plug-in
+  # predictor against sharing noise with the measurement; the per-pair
+  # predictor depends only on counts, which the permutation null preserves,
+  # so the halves are unnecessary and only add half-to-half noise (23 Sep
+  # 2026, author's decision; halves still reported under other_split).
+  e4_split: same
+  null_calibration:
+    simulations: 300
+    seed: 11
+  # E9 draws its examples by seed, so which ones the paper shows is not chosen
+  # after reading them. v4 is the self-verifier (same family as the solver);
+  # the abandoned-first order is INDEX(r_hat) under it, as in E3.
+  # E11 (E11_PLAN.md): re-judge every E1 attempt with the outputs as they are,
+  # E1's own judge models and roles. Supersedes E10. No agent is re-run.
+  e11:
+    judges:
+      deepseek/deepseek-v4-pro-0813: DeepSeek
+      anthropic/claude-sonnet-5: Anthropic
+    image_judge: anthropic/claude-sonnet-5
+    retest_n: 300
+    retest_seed: 11
+    spend_cap_usd: 70
+    key_floor_usd: 10
+    out: results/e11_rejudge.jsonl
+    artifacts: results/artifacts_e10      # a full local copy of results/artifacts on the cluster
+    price_in_per_mtok:                     # for the estimate only; billing is per call
+      deepseek/deepseek-v4-pro-0813: 0.581
+      anthropic/claude-sonnet-5: 2.0
+  # E10 (E10_PLAN.md): re-judging saved artifacts under a richer rendering and
+  # with a second judge model per family. No agent is re-run.
+  e10:
+    judges:
+      deepseek/deepseek-v4-pro-0813: DeepSeek
+      deepseek/deepseek-v4-flash-0731: DeepSeek
+      anthropic/claude-sonnet-5: Anthropic
+      anthropic/claude-haiku-4.5: Anthropic
+    new_judges: [deepseek/deepseek-v4-flash-0731, anthropic/claude-haiku-4.5]
+    retest_n: 400
+    retest_seed: 10
+    pilot_n: 20
+    spend_cap_usd: 45
+    key_floor_usd: 45
+    out: results/e10_rejudge.jsonl
+    artifacts: results/artifacts_e10
+  e9:
+    seed: 9
+    accepted_wrong_per_judge: 10
+    judges: [v4_judge_same_family, v5_judge_cross_family]
+    abandoned_tasks: 20
+    abandon_check: v4_judge_same_family
+  # PRE-LAUNCH POWER, recomputed 21 Sep 2026 after review. The earlier 0.027 assumed
+  # six independent verifiers and 102 independent tasks. In fact v6 is v2 OR v5, so
+  # only five operating points carry information, and judge decisions are correlated
+  # within a task. With v6 derived in the null and a per-task shift on the accept
+  # rate, the minimum detectable paired difference is:
+  #     independent decisions        0.031
+  #     within-task sd 0.05          0.035
+  #     within-task sd 0.10          0.038
+  # Report the conservative 0.038, not 0.027.
+  mde_prelaunch: 0.038
+  mde_prelaunch_note: "5 analysed checks, v6 derived, within-task accept correlation"
+  verifier_dependence:
+    derived: {v6_schema_or_cross: [v2_schema, v5_judge_cross_family]}
+  cap_sweep: [3, 5, 10]
+  budget_ladder: [0.25, 0.5, 0.75, 1.0, 1.5, 2.0]  # multiples of sum_t 1/q_t
+  policy_replay_orderings: 20  # R, to capture replay randomness
+  cross_fit_by: publication    # rates for Index() estimated on held-out pubs
+  # Recompute the primary endpoint four times, each time dropping one agent, so a
+  # verdict carried by a single agent is visible instead of hidden. The agents here
+  # span roughly 5% to 58% task success, which makes the question a live one.
+  leave_one_agent_out_robustness: true
+
+outputs:
+  results_dir: results
+  latex_dir: results/latex     # emitted table/figure fragments go here
+
+evaluator:
+  # Gold correctness is the BENCHMARK's criterion, not ours. For the 64 of the
+  # 102 verified tasks whose output is a figure, that criterion calls a judge
+  # model to compare the produced figure against the reference one. The
+  # benchmark pins that model and the call shape; changing either changes what
+  # "correct" means and the labels stop being ScienceAgentBench's labels.
+  figure_grader: openai/gpt-4o-2024-05-13   # benchmark-fixed. DO NOT CHANGE.
+  figure_grader_samples: 3                  # the benchmark scores 3x and averages
+  figure_grader_temperature: 0.2            # the benchmark's value, not ours
+
+  # ROBUSTNESS ONLY, approved 19 Sep 2026. Second graders re-score the same
+  # figures with the IDENTICAL prompt, sample count and temperature, so the only
+  # thing that differs is the model. The paper then reports grader agreement
+  # instead of asserting the labels do not depend on one model's opinion.
+  #   * they never override a primary label;
+  #   * they never reach a verifier, a policy or p_hat;
+  #   * they are chosen from labs that are NOT the primary grader's and NOT
+  #     either solver's, since a grader scoring its own family's figures is the
+  #     self-preference risk this check exists to rule out. That excludes
+  #     OpenAI (primary grader), Anthropic and Qwen (solvers).
+  # DROPPED on 20 Sep 2026 on budget grounds: re-grading every figure attempt with
+  # Kimi K3 costs about $54 of a run already at ~$236, against a key limited to $150.
+  # What this gives up: the paper can no longer report how far the gold labels depend
+  # on one model's opinion, so the limitation has to be stated in the text instead of
+  # measured. Re-enable by listing a model here.
+  secondary_figure_graders:
+    - google/gemini-3.8-flash    # different lab from the primary grader AND from both
+                                 # solvers, and it reads images
+  # A SAMPLE, not every figure. The quantity reported is one proportion -- how often
+  # the two graders agree -- and 300 attempts pin that to about +/-3 points, which is
+  # all the paper needs. Re-grading all ~2000 figure attempts buys +/-1 and costs 7x.
+  secondary_grader_sample: 300
+  secondary_grader_seed: 20260919
+
+  # WHAT HAPPENS WHEN THE GRADERS DISAGREE. Decided 19 Sep 2026, BEFORE any
+  # label exists, because a rule chosen after seeing the disagreements is a
+  # choice of labels that suit the result.
+  #   * The primary grader's label ALWAYS stands. A secondary grader never
+  #     overrides it, per attempt or in aggregate, and there is no majority
+  #     vote: the benchmark's criterion IS the primary grader's judgment, and
+  #     redefining it makes these numbers incomparable to everyone else's.
+  #   * Disagreement is the measurement, not a problem to resolve. Report the
+  #     agreement rate per secondary grader, overall and among attempts scored
+  #     near the benchmark's accept threshold, where disagreement concentrates.
+  #   * If agreement with any secondary grader falls below the threshold below,
+  #     ALSO recompute E2 and E4 end to end with that grader's labels and
+  #     report both as a robustness row. Conclusions that hold under either
+  #     label set are safe; conclusions that flip are a finding about label
+  #     noise and must be reported as one.
+  secondary_grader_policy: report_only
+  secondary_grader_sensitivity_threshold: 0.90
+
+routing:
+  # OpenRouter. Verified end to end on 20 Sep 2026 with live calls.
+  base_url: https://openrouter.ai/api/v1
+  api_key_file: <path/to/api_key_file>   # secret path deliberately not included; never in this repo
+
+  # PIN EVERY MODEL TO ONE PROVIDER AND SWITCH FALLBACKS OFF. The same model id
+  # is served by many companies at different precisions (this model alone has 11
+  # "unknown", 9 fp8 and 4 fp4 endpoints). Unpinned, a run can silently change
+  # provider mid-pass and p moves underneath the experiment. `order` takes the
+  # provider TAG, not its display name: ["DeepSeek"] returns 404, ["alibaba"] works.
+  pin:
+    deepseek/deepseek-v4-pro-0813:
+      order: [alibaba]              # quantization reported as "unknown"; no endpoint declares bf16
+      allow_fallbacks: false
+    anthropic/claude-sonnet-5:
+      order: [claude-on-aws]
+      allow_fallbacks: false
+    anthropic/claude-opus-5:
+      order: [claude-on-aws]
+      allow_fallbacks: false
+    anthropic/claude-haiku-4.5:
+      order: [anthropic]             # NOT claude-on-aws: that tag exists for sonnet-5
+                                     # and opus-5 but not for this model
+      allow_fallbacks: false
+    deepseek/deepseek-v4-flash-0731:
+      order: [alibaba]              # E10 only: same provider as the v4-pro judge
+      allow_fallbacks: false
+    moonshotai/kimi-k3:
+      order: [deepinfra/bf16]       # the only endpoint declaring full precision
+      allow_fallbacks: false
+    openai/gpt-4o-2024-05-13:
+      order: [openai]               # first-party, for the benchmark-fixed grader
+      allow_fallbacks: false
+    google/gemini-3.8-flash:
+      order: [google-ai-studio]     # first-party; the /flex tag is cheaper but is a
+                                    # best-effort queue, and a grader that is sometimes
+                                    # unavailable turns into retries, not savings
+      allow_fallbacks: false
+
+  # REASONING MODELS RETURN AN EMPTY ANSWER IF LEFT ALONE. Measured on kimi-k3:
+  # default spends the whole completion budget on hidden thinking and returns ""
+  # (64 tokens, $0.0010, and 400 tokens still returned ""); with reasoning
+  # disabled it answers "100" in 8 tokens for $0.0002. Every verifier judge and
+  # every grader must therefore disable it, or the accept bit is undefined and
+  # the cost is 5x.
+  judge_reasoning: {enabled: false}
+  grader_reasoning: {enabled: false}
+
+  # SOLVERS: measured on one task with deepseek-v4-pro-0813 on 20 Sep 2026.
+  #   thinking on : 12050 completion tokens (11096 of them hidden), $0.0215, 239 s
+  #   thinking off:   724 completion tokens,                        $0.0017,  14 s
+  # Twelve times the cost and seventeen times the latency per call, across ~12k
+  # generation calls in E1. Off is also closer to the configurations the
+  # benchmark's published numbers come from. This is a recorded choice, not a
+  # default: the paper's claims are for non-thinking agent configurations and
+  # the limitation belongs in the text.
+  solver_reasoning: {enabled: false}
+
+  # A cap this low silently truncated a solver's answer in testing: the model
+  # spent the whole budget thinking and returned an empty string, which the
+  # pipeline would have logged as "wrote no program". Generation calls carry a
+  # generous cap and the finish_reason is logged, so truncation is countable
+  # rather than invisible.
+  solver_max_tokens: 8000
+
+  # The provider and the quantization it reports are logged per call and belong
+  # in the paper next to the model string and date.
+  log_provider_and_quantization: true
+
+  # One endpoint is unavailable under this account's guardrail settings: pinning
+  # deepseek/deepseek-v4-pro-0813 to its first-party "deepseek" endpoint returns
+  # 404 (routing funnel: Filter by Guardrails 24 -> 23, Filter by Fallback -> 0).
+  # Alibaba serves the same model id and is used instead.

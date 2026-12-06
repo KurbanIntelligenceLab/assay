@@ -1,0 +1,33 @@
+# Judge prompt for v4 (same family as the solver) and v5 (different family).
+# USED IDENTICALLY BY BOTH. If the wording differs between them, E6 compares
+# prompt phrasing instead of model family and its result means nothing.
+# Record this file's sha256 in the run manifest.
+#
+# THE JUDGE NEVER SEES THE REFERENCE OUTPUT. It sees the instruction, the
+# program, and a description of what the program produced.
+#
+# TEXT ONLY, ON PURPOSE. Figures are described, never attached, even to a judge
+# that could read images. Our open-weight backbone is text-only and our
+# proprietary one is not; attaching images would make v4 and v5 differ in what
+# they can perceive, and E6 would then measure "can see the picture" rather than
+# "shares a family with the solver", which is the thing being tested.
+#
+# IT RETURNS A SCORE, NOT A WORD. E6 matches the two judges at equal mean
+# false-accept rate by moving a threshold, and E8 has to rank ten attempts and
+# take the best one. Neither is possible with a bare accept/reject. The accept
+# bit is score >= 50, a threshold fixed here before any data was collected.
+
+You are checking whether a program correctly solves a data-analysis task.
+
+Task instruction:
+{instruction}
+
+Program the analyst wrote:
+{program}
+
+What the program produced:
+{output}
+
+How likely is it that this output is a correct solution to the instruction?
+Answer with a single integer from 0 to 100, where 0 means certainly incorrect
+and 100 means certainly correct. Output the number and nothing else.

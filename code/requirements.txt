@@ -1,0 +1,15 @@
+# Minimum versions; the release checks were run with the versions in brackets
+# (Python 3.12.3). The versions used for the experiments themselves are
+# recorded by the authors (paper red flag 44).
+numpy>=1.24      # [2.4.4]
+scipy>=1.10      # [1.17.1]
+sympy>=1.12      # [1.14.0]
+pyyaml>=6.0      # [6.0.3]
+# Required by the PDF checks in assay_verify_figures.py and
+# assay_verify_tables.py.
+pymupdf>=1.24    # [1.28.2]
+# Required by the production planted-log harness (assay_metrics.py, checks
+# C25-C26: the E10/E11 judge renderings) and by the re-judging clients. The
+# harness was run with Python 3.11.2, NumPy 1.26.4, pandas 2.3.2, Pillow 12.0.0.
+pandas>=2.0      # [2.3.2]
+pillow>=10       # [12.0.0]
