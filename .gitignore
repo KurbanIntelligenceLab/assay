@@ -2,6 +2,6 @@ __pycache__/
 *.pyc
 .DS_Store
 # outputs written by the analyses
-results_e11F/
-results_e11FI/
-results_v2/
+/results_e11F/
+/results_e11FI/
+/results_v2/

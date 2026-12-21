@@ -1,0 +1,44 @@
+{
+ "note": "E11 ran in two passes: run 1 recorded 10,724 calls; 164 image calls failed in transport (E11_PLAN deviation 1) and run 2 completed them.",
+ "plan_sha256_run1": "05e4bb65dd09161719e6e3ce9df04d6e004f883637e25b90ec5480265c56a218",
+ "plan_sha256_run2": "8c853fece7113493b18347bc836ea8ed0febbb3c4e7029a361f36bc07e30c52b",
+ "code_sha256_run1": "47a757d09cbf1e7b49ba979468b5f0fe34b6877234f584a5483d22bcc84cf138",
+ "code_sha256_run2": "364553f771bec1b4f67ed872c6215408e5f4bff7d018362181cd1b1f47519fbb",
+ "prompt_sha256": "00d961bea8f87ffde747fbe33a410deac43ed5cbf327da6c3cbce9fa31aac3ed",
+ "judges": {
+  "deepseek/deepseek-v4-pro-0813": "DeepSeek",
+  "anthropic/claude-sonnet-5": "Anthropic"
+ },
+ "pins": {
+  "deepseek/deepseek-v4-pro-0813": {
+   "order": [
+    "alibaba"
+   ],
+   "allow_fallbacks": false
+  },
+  "anthropic/claude-sonnet-5": {
+   "order": [
+    "claude-on-aws"
+   ],
+   "allow_fallbacks": false
+  }
+ },
+ "calls_recorded": 10888,
+ "spent_usd": 51.996669415680174,
+ "key_before": 83.723176486,
+ "key_after": 31.899396738999997,
+ "failures": {
+  "run1": {
+   "OSError: [Errno 7] Argument list too long: 'curl'": 164
+  },
+  "run2": {}
+ },
+ "stopped": [
+  null,
+  null
+ ],
+ "providers": {
+  "deepseek/deepseek-v4-pro-0813|Alibaba": 4380,
+  "anthropic/claude-sonnet-5|Claude Platform on AWS": 6629
+ }
+}

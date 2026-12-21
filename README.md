@@ -1,12 +1,12 @@
 # Effort Reallocation in Self-Verifying LLM Agent Teams
 
-Code for the paper by Ömer Bıçakcıoğlu, Mehmet M. Dalkilic and Hasan Kurban.
+Code and logs for the paper by Ömer Bıçakcıoğlu, Mehmet M. Dalkilic and Hasan Kurban.
 
 **Paper:** arXiv link added here once the preprint is announced.
 
 The paper holds the proofs and details this repository points to (Appendix A of the
 arXiv version). This repository holds the code that checks them, the production
-analysis code behind every reported number. The experiment logs are not released.
+analysis code behind every reported number, and the logs it runs on.
 
 ## Contents
 
@@ -40,6 +40,44 @@ analysis code behind every reported number. The experiment logs are not released
 * `data/task_to_repository.json`: the task-to-repository map used for
   clustering: each of the 102 task ids mapped to one of its 30 source
   repositories (public benchmark metadata).
+* `results/`: the logs every production stage starts from.
+  * `attempts.jsonl`: the 4,080 logged attempts, one JSON object per attempt,
+    with every check's verdict, the judges' scores and models, the gold label,
+    the figure-task flag, costs, repair rounds and the program's sha256.
+  * `e11_rejudge.jsonl` and `e11_rejudge_manifest.json`: the 10,888 re-judging
+    calls (condition, model, score, verdict).
+  * `e1_manifest.json`: the run manifest (code, config and prompt hashes,
+    benchmark commit, models).
+  * `e9_judge_views.json`: what each judge saw, used by the qualitative
+    review's sampling.
+
+  Storage paths are replaced by `<project_root>`. In the attempt logs, the source
+  lines that Python tracebacks quote from the benchmark's own evaluation scripts
+  (field `eval_error`) are replaced by `<ScienceAgentBench source line removed>`,
+  because ScienceAgentBench asks that its unzipped files not be redistributed. No
+  reported number depends on these lines. The programs themselves and the
+  benchmark's data are not included.
+
+## Results added for the camera-ready (Appendices A.8 and A.9)
+
+* `replication/`: the registered replication on fresh attempts (Appendix A.9,
+  AsPredicted #314314). `logs/FI/attempts.jsonl` and `logs/F/attempts.jsonl` hold
+  the 2,040 attempts of the two DeepSeek-V4-Pro agents under the two judge inputs,
+  in the format of `results/attempts.jsonl`. `code/` and `configs/` are the
+  pipeline and configurations as run.
+* `regrade/`: re-grading the figure attempts with three newer graders (Appendix
+  A.8). `logs/` holds one file per grader (Gemini 3.8 Flash, Qwen 3.8 Flash,
+  GPT-5.6 Luna) and a GPT-4o re-test on 150 attempts. `code/` runs and analyses it.
+* `analyses/`: the offline analyses behind Appendix A.8 and A.9.
+  `gold_labels/` (clean-label subsets and label flips), `label_budget/` (how many
+  labels a deployment needs), `mechanism_and_forecast/` (which wrong attempts the
+  judges accept), `replication_forecast/` (forecasting the replication from the
+  main log) and `common/` (shared helpers).
+
+Paths in these scripts are placeholders: `<repo_root>` is this repository,
+`<project_root>` the storage root of a run, `<benchmark_dir>` a ScienceAgentBench
+checkout, and `<account>` a Slurm account.
+
 ## What each paper result needs, and how to reproduce it
 
 Install with `pip install -r code/requirements.txt`.
@@ -58,7 +96,7 @@ machine described under Environment, except the harness and the validation
 | Figures 1 and 2 | Drawn from Eq. (1) by the paper's TikZ code. `python assay_verify_figures.py` recomputes every drawn value (20 checks). Its optional `--pdf` layout audit was written for a two-column build of the paper. | nothing | under 1 s |
 
 **Production analysis.** This is the code that produced every number in the
-paper. It needs attempt logs, which are not released (see the last row of the table for the logging driver). Run from the repository root:
+paper. It needs the attempt logs in `results/`. Run from the repository root:
 `python3 code/assay_pipeline.py --config configs/production/<config>.yaml --stage <stage>`.
 Each stage reads the config's log and writes `<results_dir>/<stage>.json`:
 `results/` for `default`, `results_e11FI/` and `results_e11F/`. `make -C code analyze`
@@ -122,7 +160,8 @@ stored results.
   `c26e151ed601ba109dc4d35e057ff8e73fec469d`, verified split, and dataset
   revision `9c6e96c9e74572e979b0930ee735041cef528cb7`. A separately named release and
   the applicable redistribution/license terms were not recorded.
-* The attempt logs are not released.
+* The 4,080-row attempt log and the re-judging records are included in
+  `results/` (see Other files).
 
 **Models.**
 * Solvers: `deepseek/deepseek-v4-pro-0813` pinned to Alibaba and
@@ -273,5 +312,5 @@ The BibTeX entry is added here once the arXiv identifier exists.
 
 ## License
 
-The code is released under the MIT License (see `LICENSE`).
+The code and logs are released under the MIT License (see `LICENSE`).
 ScienceAgentBench is not included; its own terms apply to it.
