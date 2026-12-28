@@ -2,7 +2,7 @@
 
 Code and logs for the paper by Ömer Bıçakcıoğlu, Mehmet M. Dalkilic and Hasan Kurban.
 
-**Paper:** arXiv link added here once the preprint is announced.
+**Paper:** [arXiv:2612.10099](https://arxiv.org/abs/2612.10099). Accepted at AAMAS 2027 (main track).
 
 The paper holds the proofs and details this repository points to (Appendix A of the
 arXiv version). This repository holds the code that checks them, the production
@@ -19,6 +19,8 @@ analysis code behind every reported number, and the logs it runs on.
 * A.6 method notes
 * A.7 experiment map
 * A.8 setup and result details
+* A.9 registered replication
+* A.10 second domain, AIME mathematics
 
 **Other files.**
 * `code/`: verification scripts, the production analysis code that produced
@@ -58,7 +60,7 @@ analysis code behind every reported number, and the logs it runs on.
   reported number depends on these lines. The programs themselves and the
   benchmark's data are not included.
 
-## Results added for the camera-ready (Appendices A.8 and A.9)
+## Results added for the camera-ready (Appendices A.8 to A.10)
 
 * `replication/`: the registered replication on fresh attempts (Appendix A.9,
   AsPredicted #314314). `logs/FI/attempts.jsonl` and `logs/F/attempts.jsonl` hold
@@ -73,6 +75,18 @@ analysis code behind every reported number, and the logs it runs on.
   labels a deployment needs), `mechanism_and_forecast/` (which wrong attempts the
   judges accept), `replication_forecast/` (forecasting the replication from the
   main log) and `common/` (shared helpers).
+* `aime/`: the second domain, AIME mathematics (Appendix A.10).
+  `log/attempts.part1.jsonl.gz` to `part4` hold the 24,760 attempts of the four
+  agents (join them with `gunzip -c log/attempts.part*.jsonl.gz >
+  log/attempts.jsonl` before use), and `log/judged.jsonl` and `log/judged_fix.jsonl`
+  hold the judge verdicts. `task_ids.json` lists the 619 problems with their
+  official answers. The problem text is not included. `make_tasks.py` rebuilds
+  `tasks_main.json` from the public file `AIME_Dataset_1983_2024.csv` (Hugging
+  Face dataset `di-zhang-fdu/AIME_1983_2024`). `run.py` solves and judges through
+  OpenRouter (key in `~/.openrouter_key`), `rejudge_missing.py` re-takes the
+  unreadable verdicts, `analyze.py` gives the forfeiture test and regressivity,
+  and `index_replay.py` replays Index against Uniform. `results/` holds their
+  outputs. Run every script from inside `aime/`.
 
 Paths in these scripts are placeholders: `<repo_root>` is this repository,
 `<project_root>` the storage root of a run, `<benchmark_dir>` a ScienceAgentBench

@@ -1,0 +1,4 @@
+[   1.7s] aime: agents ['m1', 'm2', 'm3', 'm4'], tasks 619, clusters 619, attempts/pair 10
+[  33.7s] bootstrap done (4000 draws)
+[  33.7s] panel A (same-family): Uniform 1558, Rotation 1705 (+147 [124.0, 168.0]), Index 1706 (+148 [123.0, 171.0]), Oracle 1721 (+163 [139.97500000000002, 188.0])
+           panel B: Uniform 502 (wrong 85), Rotation 510, both>=70 465 (wrong 46); wrote <repo_root>/aime/results_aime.json

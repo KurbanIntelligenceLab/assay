@@ -1,0 +1,30 @@
+{
+ "n_pairs": 2475,
+ "n_tasks": 619,
+ "n_attempts": 24750,
+ "solve_rate": 0.572,
+ "solve_rate_by_agent": {
+  "m1": 0.8255250403877221,
+  "m2": 0.5917609046849758,
+  "m3": 0.7051696284329564,
+  "m4": 0.16488673139158577
+ },
+ "pairs_never_solved": 253
+}
+v_format {'m1': {'eta': 1.0, 'alpha': 0.769}, 'm2': {'eta': 1.0, 'alpha': 0.16}, 'm3': {'eta': 1.0, 'alpha': 0.322}, 'm4': {'eta': 1.0, 'alpha': 0.014}, 'all': {'eta': 1.0, 'alpha': 0.179, 'margin': 0.821}}
+v_same {'m1': {'eta': 0.7, 'alpha': 0.134}, 'm2': {'eta': 0.705, 'alpha': 0.382}, 'm3': {'eta': 0.643, 'alpha': 0.098}, 'm4': {'eta': 0.736, 'alpha': 0.241}, 'all': {'eta': 0.686, 'alpha': 0.239, 'margin': 0.447}}
+v_cross {'m1': {'eta': 0.463, 'alpha': 0.058}, 'm2': {'eta': 0.487, 'alpha': 0.149}, 'm3': {'eta': 0.661, 'alpha': 0.123}, 'm4': {'eta': 0.769, 'alpha': 0.084}, 'all': {'eta': 0.552, 'alpha': 0.104, 'margin': 0.449}}
+== indep
+  v_format: W=0.319 [0.274 0.361] pred=0.325 strata=[0.56 0.29 0.16 0.06 0.05] slope -1.03 vs -1.05
+  v_same: W=0.106 [0.084 0.13 ] pred=0.106 strata=[0.16 0.13 0.04 0.04 0.04] slope -0.27 vs -0.25
+  v_cross: W=0.087 [0.067 0.11 ] pred=0.083 strata=[0.13 0.12 0.03 0.03 0.02] slope -0.24 vs -0.23
+  order test: diff +0.0014 null [-0.0086  0.0085] p=0.717 slope 0.99
+  heldout: {'v_format': {'measured_6to10': 0.23, 'predicted_from_1to5': 0.215}, 'v_same': {'measured_6to10': 0.061, 'predicted_from_1to5': 0.053}, 'v_cross': {'measured_6to10': 0.046, 'predicted_from_1to5': 0.049}}
+  lag1: {'value': -0.09386816555952986, 'n_mixed_pairs': 600, 'null_under_exchangeability': -0.1111111111111111} p by attempt [0.763 0.763 0.763 0.763 0.775 0.758 0.752 0.763 0.774 0.78 ]
+== history
+  v_format: W=0.266 [0.224 0.307] pred=0.103 strata=[0.47 0.19 0.13 0.05 0.05] slope -1.11 vs -0.66
+  v_same: W=0.291 [0.265 0.317] pred=0.352 strata=[0.31 0.32 0.23 0.31 0.21] slope -0.27 vs -0.09
+  v_cross: W=0.159 [0.136 0.182] pred=0.156 strata=[0.21 0.16 0.13 0.14 0.06] slope -0.26 vs -0.17
+  order test: diff +0.0032 null [-0.0071  0.0071] p=0.359 slope 0.70
+  heldout: {'v_format': {'measured_6to10': 0.032, 'predicted_from_1to5': 0.092}, 'v_same': {'measured_6to10': 0.262, 'predicted_from_1to5': 0.224}, 'v_cross': {'measured_6to10': 0.092, 'predicted_from_1to5': 0.109}}
+  lag1: {'value': 0.038540493178119944, 'n_mixed_pairs': 976, 'null_under_exchangeability': -0.1111111111111111} p by attempt [0.754 0.42  0.352 0.317 0.319 0.321 0.305 0.331 0.328 0.337]
